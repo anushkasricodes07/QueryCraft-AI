@@ -358,7 +358,21 @@ def generate_sql(request: QuestionRequest) -> dict[str, Any]:
     cursor = None
     try:
         cursor = connection.cursor()
-        cursor.execute("SET TRANSACTION READ ONLY")
+        try:
+            cursor.execute("SET TRANSACTION READ ONLY")
+        except pymysql.MySQLError as exc:
+            error_text = str(exc).lower()
+            if any(
+                token in error_text
+                for token in ("read only", "noop", "not supported", "unsupported")
+            ):
+                logger.warning(
+                    "SET TRANSACTION READ ONLY is not supported by this database (%s); "
+                    "continuing with validated SELECT query.",
+                    exc,
+                )
+            else:
+                raise
         connection.begin()
         cursor.execute(safe_query)
         results = list(cursor.fetchall())
