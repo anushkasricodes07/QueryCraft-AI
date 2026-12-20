@@ -78,6 +78,16 @@
   box-shadow: 0 0 0 3px #2fb7791b;
 }
 
+.status-dot.loading {
+  background: #d99b26;
+  box-shadow: 0 0 0 3px #d99b2622;
+}
+
+.status-dot.error {
+  background: #d44d5c;
+  box-shadow: 0 0 0 3px #d44d5c20;
+}
+
 .page-content {
   width: min(1280px, calc(100% - 56px));
   margin: 0 auto;
@@ -131,6 +141,18 @@
   background: #edf9f2;
   border: 1px solid #d8f0e2;
   border-radius: 20px;
+}
+
+.connection-pill.loading {
+  color: #8a6418;
+  background: #fff8e8;
+  border-color: #f3e2b8;
+}
+
+.connection-pill.error {
+  color: #a53d4c;
+  background: #fff3f3;
+  border-color: #f6dcdc;
 }
 
 .workspace {

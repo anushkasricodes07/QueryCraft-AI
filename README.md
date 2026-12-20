@@ -33,9 +33,15 @@ From the project root, create `backend/.env` with your local MySQL credentials a
 
 ```dotenv
 DB_HOST=localhost
+DB_PORT=3306
 DB_USER=root
 DB_PASSWORD=your_mysql_password
 DB_NAME=querycraft_db
+DB_SSL=false
+# Optional path to CA certificate if your hosted MySQL requires it:
+# DB_SSL_CA=/path/to/ca.pem
+# Comma-separated frontend origins allowed by CORS (defaults to *):
+# ALLOWED_ORIGINS=http://localhost:5173,https://query-craft-ai-tan.vercel.app
 GEMINI_API_KEY=your_gemini_api_key
 ```
 
@@ -61,7 +67,12 @@ npm install
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal (typically `http://localhost:5173`). The frontend connects to the backend at `http://127.0.0.1:8001`.
+Open the Vite URL printed in the terminal (typically `http://localhost:5173`). The frontend connects to the backend at `http://127.0.0.1:8001` (or the URL set in `VITE_API_URL`).
+
+## Deployment (Render + Vercel)
+
+- **Backend (Render)**: Do **not** leave `DB_HOST=localhost` in production—Render containers do not run a local MySQL server. Provision a hosted MySQL database (e.g., Aiven, TiDB Cloud, or Railway), run `backend/schema.sql` against it, and set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL` (`true` if required), `ALLOWED_ORIGINS`, and `GEMINI_API_KEY` in Render's Environment settings.
+- **Frontend (Vercel)**: Set `VITE_API_URL` to your deployed backend URL (without a trailing slash).
 
 ## Project structure
 

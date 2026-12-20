@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 
-const API_BASE_URL =  import.meta.env.VITE_API_URL || 'http://127.0.0.1:8001'
+const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8001').replace(/\/+$/, '')
 
 const sampleQuestions = [
   'Show all employees in Engineering',
@@ -64,7 +64,30 @@ function Icon({ name, size = 18 }) {
 
 function getErrorMessage(errorData, status) {
   if (typeof errorData?.detail === 'string') return errorData.detail
+  if (Array.isArray(errorData?.detail) && errorData.detail.length > 0) {
+    const messages = errorData.detail
+      .map((item) => (typeof item?.msg === 'string' ? item.msg : null))
+      .filter(Boolean)
+    if (messages.length > 0) return messages.join(' ')
+  }
   return `Request failed (${status}). Check that the backend is running and try again.`
+}
+
+async function readJsonResponse(response) {
+  const rawText = await response.text()
+  if (!rawText) return null
+  try {
+    return JSON.parse(rawText)
+  } catch {
+    return null
+  }
+}
+
+function getNetworkErrorMessage(error, fallbackMessage) {
+  if (error?.name === 'TypeError' && /fetch|network/i.test(error.message || '')) {
+    return 'Unable to reach the backend API. It may be starting up or offline—please try again in a moment.'
+  }
+  return error?.message || fallbackMessage
 }
 
 function formatCell(value) {
@@ -85,11 +108,14 @@ function App() {
 
   async function fetchSchema() {
     const controller = new AbortController()
-    const timeoutId = window.setTimeout(() => controller.abort(), 30000)
+    const timeoutId = window.setTimeout(() => controller.abort(), 45000)
     try {
       const response = await fetch(`${API_BASE_URL}/api/schema`, { signal: controller.signal })
-      const data = await response.json()
+      const data = await readJsonResponse(response)
       if (!response.ok) throw new Error(getErrorMessage(data, response.status))
+      if (!data?.tables || typeof data.tables !== 'object') {
+        throw new Error('The backend returned an unexpected schema response.')
+      }
       return data.tables
     } catch (error) {
       if (error.name === 'AbortError') {
@@ -107,7 +133,7 @@ function App() {
     try {
       setSchema(await fetchSchema())
     } catch (error) {
-      setSchemaError(error.message || 'Could not load the database schema.')
+      setSchemaError(getNetworkErrorMessage(error, 'Could not load the database schema.'))
     } finally {
       setSchemaLoading(false)
     }
@@ -120,7 +146,7 @@ function App() {
         if (active) setSchema(tables)
       })
       .catch((error) => {
-        if (active) setSchemaError(error.message || 'Could not load the database schema.')
+        if (active) setSchemaError(getNetworkErrorMessage(error, 'Could not load the database schema.'))
       })
       .finally(() => {
         if (active) setSchemaLoading(false)
@@ -145,14 +171,21 @@ function App() {
         body: JSON.stringify({ question: trimmedQuestion }),
         signal: controller.signal,
       })
-      const data = await response.json()
+      const data = await readJsonResponse(response)
       if (!response.ok) throw new Error(getErrorMessage(data, response.status))
-      setResult(data)
+      if (!data || typeof data.sqlQuery !== 'string') {
+        throw new Error('The backend returned an unexpected query response.')
+      }
+      setResult({
+        ...data,
+        results: Array.isArray(data.results) ? data.results : [],
+        conceptsUsed: Array.isArray(data.conceptsUsed) ? data.conceptsUsed : [],
+      })
     } catch (error) {
       setResult(null)
       setQueryError(error.name === 'AbortError'
         ? 'The query request timed out. Check the backend and try again.'
-        : error.message || 'Could not generate or run the SQL query.')
+        : getNetworkErrorMessage(error, 'Could not generate or run the SQL query.'))
     } finally {
       window.clearTimeout(timeoutId)
       setIsRunning(false)
@@ -169,6 +202,19 @@ function App() {
     window.setTimeout(() => setCopyMessage(''), 1800)
   }
 
+  const connectionState = schemaLoading
+    ? 'loading'
+    : schemaError
+      ? 'error'
+      : schema
+        ? 'connected'
+        : 'error'
+  const connectionLabel = schemaLoading
+    ? 'Connecting…'
+    : schemaError
+      ? 'Database offline'
+      : 'MySQL connected'
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -176,7 +222,7 @@ function App() {
           <span className="brand-mark"><Icon name="database" size={21} /></span>
           <span className="brand-name">QueryCraft <span>AI</span></span>
         </a>
-        <div className="topbar-status"><span className="status-dot" /> SQL sandbox</div>
+        <div className="topbar-status"><span className={`status-dot ${connectionState}`} /> SQL sandbox</div>
       </header>
 
       <main className="page-content">
@@ -186,7 +232,7 @@ function App() {
             <h1>QueryCraft AI <span>– Natural Language to SQL Sandbox</span></h1>
             <p className="page-subtitle">Ask a question. Get a query, live results, and a clear explanation.</p>
           </div>
-          <div className="connection-pill"><span className="status-dot" /> MySQL schema</div>
+          <div className={`connection-pill ${connectionState}`}><span className={`status-dot ${connectionState}`} /> {connectionLabel}</div>
         </section>
 
         <div className="workspace">
@@ -251,6 +297,12 @@ function App() {
                   id="question"
                   value={question}
                   onChange={(event) => setQuestion(event.target.value)}
+                  onKeyDown={(event) => {
+                    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                      event.preventDefault()
+                      runQuery()
+                    }
+                  }}
                   placeholder="e.g. Which employees earn more than 800,000?"
                   rows={3}
                   maxLength={2000}
@@ -339,7 +391,7 @@ function App() {
                   {result.conceptsUsed.length > 0 && (
                     <div className="concepts">
                       <span className="concepts-label">CONCEPTS</span>
-                      {result.conceptsUsed.map((concept) => <span className="concept-badge" key={concept}>{concept}</span>)}
+                      {result.conceptsUsed.map((concept, index) => <span className="concept-badge" key={`${concept}-${index}`}>{concept}</span>)}
                     </div>
                   )}
                 </div>

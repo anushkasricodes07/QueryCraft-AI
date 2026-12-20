@@ -1,3 +1,6 @@
+-- For local MySQL, create and select querycraft_db.
+-- For managed cloud MySQL (Aiven, TiDB Cloud, Railway, etc.), skip lines 4-5
+-- if your database already exists or your user lacks CREATE DATABASE privileges.
 CREATE DATABASE IF NOT EXISTS querycraft_db;
 USE querycraft_db;
 
@@ -19,14 +22,14 @@ CREATE TABLE IF NOT EXISTS employees (
     FOREIGN KEY (department_id) REFERENCES departments(department_id)
 );
 
-INSERT INTO departments (department_id, department_name, location) VALUES
+INSERT IGNORE INTO departments (department_id, department_name, location) VALUES
 (1, 'Engineering', 'Bengaluru'),
 (2, 'Human Resources', 'Mumbai'),
 (3, 'Marketing', 'Delhi'),
 (4, 'Finance', 'Pune'),
 (5, 'Data Science', 'Hyderabad');
 
-INSERT INTO employees
+INSERT IGNORE INTO employees
     (employee_id, first_name, last_name, email, job_title, salary, hire_date, department_id)
 VALUES
 (101, 'Aarav', 'Sharma', 'aarav.sharma@example.com', 'Software Engineer', 850000.00, '2022-06-15', 1),
