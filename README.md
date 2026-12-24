@@ -62,7 +62,7 @@ The API will be available at `http://127.0.0.1:8001`. Keep this terminal running
 Open a second terminal at the project root and run:
 
 ```powershell
-cd frontend
+cd \\frontend
 npm install
 npm run dev
 ```
